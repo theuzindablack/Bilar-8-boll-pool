@@ -3,38 +3,46 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>8-Ball Global Fix</title>
+    <title>8-Ball Global Connect</title>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
         * { box-sizing: border-box; -webkit-touch-callout: none; user-select: none; }
         body { margin: 0; background: #0a1a0a; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; height: 100vh; overflow: hidden; touch-action: none; }
         #ui { display: flex; justify-content: space-around; align-items: center; width: 100%; height: 50px; background: #1b4d2e; border-bottom: 2px solid #000; font-weight: bold; }
-        #menu { position: absolute; background: rgba(0,0,0,0.95); padding: 20px; border-radius: 15px; z-index: 100; text-align: center; width: 90%; max-width: 350px; top: 50%; transform: translateY(-50%); border: 2px solid #4caf50; }
-        .id-box { background: #111; padding: 10px; border-radius: 8px; margin: 10px 0; border: 1px solid #333; font-family: monospace; color: #fbc02d; font-size: 14px; }
-        canvas { background: #2e7d32; border: 8px solid #3e2723; border-radius: 15px; box-shadow: inset 0 0 40px #000; touch-action: none; max-width: 98vw; max-height: 80vh; }
-        input { padding: 12px; width: 100%; margin: 10px 0; border-radius: 8px; border: none; text-align: center; font-size: 16px; }
-        .btn { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 16px; margin: 5px 0; }
-        .btn-join { background: #fbc02d; color: #000; }
+        #menu { position: absolute; background: rgba(0,0,0,0.95); padding: 25px; border-radius: 15px; z-index: 100; text-align: center; width: 90%; max-width: 360px; top: 50%; transform: translateY(-50%); border: 2px solid #4caf50; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
+        .id-box { background: #111; padding: 12px; border-radius: 8px; margin: 10px 0; border: 1px solid #4caf50; font-family: monospace; color: #fbc02d; font-size: 18px; letter-spacing: 2px; }
+        canvas { background: #2e7d32; border: 8px solid #3e2723; border-radius: 15px; box-shadow: inset 0 0 40px #000; touch-action: none; max-width: 98vw; max-height: 80vh; margin-top: 5px; }
+        input { padding: 15px; width: 100%; margin: 10px 0; border-radius: 8px; border: 2px solid #333; text-align: center; font-size: 16px; background: #fff; color: #000; }
+        .btn { padding: 15px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 16px; margin: 5px 0; transition: 0.3s; }
+        .btn-join { background: #fbc02d; color: #000; border-bottom: 4px solid #c79100; }
+        .btn-join:active { transform: translateY(2px); border-bottom: 2px solid #c79100; }
         .btn-copy { background: #4caf50; color: white; margin-bottom: 10px; }
         #start-btn { display: none; background: #2196f3; color: white; }
-        #status { font-size: 12px; color: #ffeb3b; margin-bottom: 10px; }
+        #status-msg { font-size: 13px; color: #ffeb3b; margin-bottom: 10px; font-weight: bold; background: rgba(255,255,255,0.1); padding: 5px; border-radius: 5px; }
     </style>
 </head>
 <body>
 
 <div id="ui">
     <div>P1: <span id="s1">0</span></div>
-    <div id="turn-txt">AGUARDANDO</div>
+    <div id="turn-txt">SINUCA P2P</div>
     <div>P2: <span id="s2">0</span></div>
 </div>
 
 <div id="menu">
-    <h3 style="margin:0">SINUCA ONLINE</h3>
-    <p id="status">Iniciando rede...</p>
+    <h3 style="margin:0 0 10px 0;">SALA DE JOGO</h3>
+    <div id="status-msg">Iniciando conexão...</div>
+    
+    <div style="font-size: 12px; opacity: 0.8;">SEU ID (ENVIE AO AMIGO):</div>
     <div class="id-box" id="my-id">...</div>
-    <button class="btn btn-copy" onclick="copyID()">COPIAR MEU ID</button>
-    <input type="text" id="join-id" placeholder="Cole o ID do amigo">
-    <button class="btn btn-join" onclick="connect()">CONECTAR</button>
+    <button class="btn btn-copy" id="copy-btn" onclick="copyID()">COPIAR MEU ID</button>
+    
+    <hr style="border: 0; border-top: 1px solid #333; margin: 15px 0;">
+    
+    <div style="font-size: 12px; opacity: 0.8;">ENTRAR EM UMA SALA:</div>
+    <input type="text" id="join-id" placeholder="Cole o ID do amigo aqui">
+    <button class="btn btn-join" id="connect-btn" onclick="connect()">CONECTAR AGORA</button>
+    
     <button id="start-btn" class="btn" onclick="startGame()">INICIAR PARTIDA</button>
 </div>
 
@@ -43,14 +51,16 @@
 <script>
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const statusTxt = document.getElementById('status');
+const statusMsg = document.getElementById('status-msg');
+const connectBtn = document.getElementById('connect-btn');
 
-// CONFIGURAÇÃO AVANÇADA PARA ATRAVESSAR FIREWALLS
-const peer = new Peer(Math.random().toString(36).substr(2, 6), {
+// Gerar um ID aleatório mais simples para evitar erros
+const customId = Math.random().toString(36).substr(2, 5).toUpperCase();
+
+const peer = new Peer(customId, {
     config: {'iceServers': [
         { url: 'stun:stun.l.google.com:19302' },
         { url: 'stun:stun1.l.google.com:19302' },
-        { url: 'stun:stun2.l.google.com:19302' },
         { url: 'stun:stun.services.mozilla.com' }
     ]}
 });
@@ -62,46 +72,67 @@ const ballR = 10, friction = 0.985;
 
 peer.on('open', id => {
     document.getElementById('my-id').innerText = id;
-    statusTxt.innerText = "Sistema pronto! Mande o ID acima.";
+    statusMsg.innerText = "PRONTO PARA JOGAR!";
 });
 
-// HOST RECEBE CONEXÃO
+peer.on('error', err => {
+    statusMsg.innerText = "ERRO: " + err.type;
+    statusMsg.style.color = "#ff5252";
+});
+
+// Lógica de quem recebe (HOST)
 peer.on('connection', c => {
     conn = c; isHost = true; myPlayerNum = 1;
-    statusTxt.innerText = "AMIGO ENTROU! Clique em Iniciar.";
+    statusMsg.innerText = "AMIGO CONECTADO!";
+    statusMsg.style.color = "#4caf50";
     document.getElementById('start-btn').style.display = 'block';
+    document.getElementById('connect-btn').style.display = 'none';
+    document.getElementById('join-id').style.display = 'none';
     setupComm();
 });
 
-// CONVIDADO CRIA CONEXÃO
+// Lógica de quem clica em conectar (CONVIDADO)
 function connect() {
-    const id = document.getElementById('join-id').value.trim();
-    if(!id) return;
-    statusTxt.innerText = "Tentando entrar na sala...";
+    const id = document.getElementById('join-id').value.trim().toUpperCase();
+    if(!id) { statusMsg.innerText = "COLE UM ID PRIMEIRO!"; return; }
+    
+    statusMsg.innerText = "TENTANDO CONEXÃO...";
+    connectBtn.innerText = "CONECTANDO...";
+    connectBtn.style.opacity = "0.5";
+
     conn = peer.connect(id, { reliable: true });
     myPlayerNum = 2;
     setupComm();
+
+    // Timeout para caso o ID não exista
+    setTimeout(() => {
+        if(!conn.open) {
+            statusMsg.innerText = "ID NÃO ENCONTRADO OU OFFLINE";
+            connectBtn.innerText = "CONECTAR AGORA";
+            connectBtn.style.opacity = "1";
+        }
+    }, 10000);
 }
 
 function setupComm() {
     conn.on('open', () => {
-        statusTxt.innerText = "CONECTADO!";
+        statusMsg.innerText = "CONECTADO COM SUCESSO!";
         initTable();
         if(isHost) setInterval(() => { if(gameStarted) sync(); }, 40);
-        // Ping para manter conexão viva
-        setInterval(() => conn.send({type:'ping'}), 5000);
     });
     conn.on('data', data => {
         if(data.type === 'start') { gameStarted = true; document.getElementById('menu').style.display = 'none'; }
         if(data.type === 'sync') { balls = data.balls; currentPlayer = data.currentPlayer; scores = data.scores; }
         if(data.type === 'shoot') applyShoot(data.val);
     });
-    conn.on('error', () => { statusTxt.innerText = "Erro na conexão."; });
 }
 
 function copyID() {
-    navigator.clipboard.writeText(document.getElementById('my-id').innerText);
-    statusTxt.innerText = "ID copiado! Envie para o amigo.";
+    const id = document.getElementById('my-id').innerText;
+    navigator.clipboard.writeText(id);
+    const btn = document.getElementById('copy-btn');
+    btn.innerText = "COPIADO!";
+    setTimeout(() => btn.innerText = "COPIAR MEU ID", 2000);
 }
 
 function startGame() {
